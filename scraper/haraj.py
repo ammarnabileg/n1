@@ -34,6 +34,10 @@ def classify(text):
     if re.search(r"ارض|أرض", t): return "أرض"
     return "أخرى"
 
+def kind_of(title, text):
+    k = classify(title)
+    return k if k != "أخرى" else classify(text)
+
 def deal(text):
     if re.search(r"للبيع|بيع|Sale", text) and not re.search(r"للايجار|للإيجار|ايجار|إيجار|Rent", text): return "بيع"
     if re.search(r"للايجار|للإيجار|ايجار|إيجار|Rent", text): return "إيجار"
@@ -72,7 +76,8 @@ def main(out):
                 if re.search(r"الراك[ةه] الجنوبي", txt) and not re.search(r"الراك[ةه] الشمالي", txt): continue
                 seen[lid] = {
                     "id": lid, "source": "حراج", "url": it["url"], "title": name,
-                    "type": field(desc, "نوع العقار") or classify(txt), "kind": classify(txt), "deal": deal(txt),
+                    "type": field(desc, "نوع العقار"), "kind": kind_of(name, txt),
+                    "wanted": bool(re.match(r"\s*(مطلوب|ابي|ابغى|ابحث|ادور|محتاج|نبحث)", name)), "deal": deal(txt),
                     "price": price(txt), "area": field(desc, "مساحة العقار"), "rooms": field(desc, "عدد الغرف"),
                     "furnished": "مفروش" if re.search(r"مفروش", txt) and not re.search(r"غير مفروش", txt) else None,
                     "posted": it.get("datePosted"), "updated": it.get("dateModified"),

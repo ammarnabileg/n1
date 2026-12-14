@@ -47,6 +47,7 @@
     <input type="number" id="pmin" placeholder="أقل سعر">
     <input type="number" id="pmax" placeholder="أعلى سعر">
     <label style="font-size:14px"><input type="checkbox" id="noprice" checked> عرض اللي من غير سعر</label>
+    <label style="font-size:14px"><input type="checkbox" id="wanted"> عرض طلبات "مطلوب"</label>
     <select id="sort">
       <option value="new">الأحدث تحديثاً</option>
       <option value="pasc">السعر: الأقل أولاً</option>
@@ -84,6 +85,7 @@ function render() {
     kinds.has(x.kind) &&
     (!deal || x.deal === deal || x.deal === "غير محدد") &&
     (!furn || x.furnished === furn) &&
+    ($("wanted").checked || !x.wanted) &&
     (x.price ? (x.price >= pmin && x.price <= pmax) : noprice) &&
     (!q || (x.title + " " + x.desc).includes(q)));
   const s = $("sort").value;
@@ -99,7 +101,7 @@ function render() {
         <h2 class="title">${esc(x.title)}</h2>
         <div class="price">${fmtPrice(x.price)}</div>
         <div class="tags">
-          <span class="tag">${esc(x.kind)}</span>
+          ${x.wanted ? `<span class="tag" style="background:#fde8e8;color:#b91c1c">مطلوب</span>` : ""}<span class="tag">${esc(x.kind)}</span>
           <span class="tag">${esc(x.deal)}</span>
           ${x.furnished ? `<span class="tag">${esc(x.furnished)}</span>` : ""}
           ${x.rooms ? `<span class="tag gray">${esc(x.rooms)} غرف</span>` : ""}
@@ -117,7 +119,7 @@ fetch("listings.json?ts=" + Date.now()).then(r => r.json()).then(d => {
   all = d.listings || [];
   $("meta").textContent = `آخر سحب: ${new Date(d.generated).toLocaleString("ar-EG")} · المصدر: حراج`;
   renderKinds(); render();
-  ["deal","furn","pmin","pmax","noprice","sort","q"].forEach(id => $(id).addEventListener("input", render));
+  ["wanted","deal","furn","pmin","pmax","noprice","sort","q"].forEach(id => $(id).addEventListener("input", render));
 }).catch(() => { $("meta").textContent = "فشل تحميل البيانات"; });
 </script>
 </body>
