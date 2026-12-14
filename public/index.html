@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>سكن الراكة الشمالية – الدمام</title>
+<style>
+  :root { --bg:#f6f7f9; --card:#fff; --ink:#1d2330; --mute:#6b7280; --line:#e5e7eb; --acc:#0f766e; --acc2:#e6f4f1; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family: "Segoe UI", Tahoma, "Noto Sans Arabic", sans-serif; background:var(--bg); color:var(--ink); }
+  header { background:var(--card); border-bottom:1px solid var(--line); padding:16px 20px; position:sticky; top:0; z-index:5; }
+  h1 { margin:0 0 4px; font-size:20px; }
+  .meta { color:var(--mute); font-size:13px; }
+  .filters { display:flex; flex-wrap:wrap; gap:8px; margin-top:12px; align-items:center; }
+  .chip { border:1px solid var(--line); background:#fff; padding:6px 12px; border-radius:999px; cursor:pointer; font-size:14px; }
+  .chip.on { background:var(--acc); border-color:var(--acc); color:#fff; }
+  input, select { border:1px solid var(--line); border-radius:8px; padding:7px 10px; font:inherit; font-size:14px; background:#fff; }
+  input[type=number] { width:110px; }
+  input[type=search] { min-width:200px; flex:1; }
+  main { max-width:1200px; margin:0 auto; padding:16px; }
+  .count { margin:4px 0 12px; color:var(--mute); font-size:14px; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(290px,1fr)); gap:14px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; overflow:hidden; display:flex; flex-direction:column; }
+  .card img { width:100%; height:180px; object-fit:cover; background:#eef0f3; }
+  .body { padding:12px 14px; display:flex; flex-direction:column; gap:6px; flex:1; }
+  .title { font-weight:600; font-size:15px; line-height:1.5; margin:0; }
+  .price { color:var(--acc); font-weight:700; font-size:16px; }
+  .tags { display:flex; flex-wrap:wrap; gap:6px; }
+  .tag { background:var(--acc2); color:var(--acc); font-size:12px; padding:2px 8px; border-radius:6px; }
+  .tag.gray { background:#f1f2f4; color:var(--mute); }
+  details summary { cursor:pointer; color:var(--mute); font-size:13px; }
+  details p { white-space:pre-wrap; font-size:13px; color:#374151; max-height:260px; overflow:auto; margin:6px 0 0; }
+  .foot { display:flex; justify-content:space-between; align-items:center; font-size:12px; color:var(--mute); margin-top:auto; padding-top:6px; }
+  .foot a { color:#fff; background:var(--acc); padding:6px 12px; border-radius:8px; text-decoration:none; font-size:13px; }
+  .empty { text-align:center; color:var(--mute); padding:60px 0; }
+</style>
+</head>
+<body>
+<header>
+  <h1>سكن الراكة الشمالية – الدمام</h1>
+  <div class="meta" id="meta">جارٍ التحميل…</div>
+  <div class="filters" id="kinds"></div>
+  <div class="filters">
+    <select id="deal"><option value="إيجار">إيجار فقط</option><option value="">إيجار + بيع</option><option value="بيع">بيع فقط</option></select>
+    <select id="furn"><option value="">مفروش وغير مفروش</option><option value="مفروش">مفروش فقط</option></select>
+    <input type="number" id="pmin" placeholder="أقل سعر">
+    <input type="number" id="pmax" placeholder="أعلى سعر">
+    <label style="font-size:14px"><input type="checkbox" id="noprice" checked> عرض اللي من غير سعر</label>
+    <select id="sort">
+      <option value="new">الأحدث تحديثاً</option>
+      <option value="pasc">السعر: الأقل أولاً</option>
+      <option value="pdesc">السعر: الأعلى أولاً</option>
+    </select>
+    <input type="search" id="q" placeholder="ابحث في العنوان والوصف (عزاب، عوائل، شارع…)">
+  </div>
+</header>
+<main>
+  <div class="count" id="count"></div>
+  <div class="grid" id="grid"></div>
+</main>
+<script>
+const KINDS = ["استوديو", "غرفة / ملحق", "شقة", "فيلا / دوبلكس", "أرض", "أخرى"];
+const DEFAULT_ON = new Set(["استوديو", "غرفة / ملحق", "شقة"]);
+let all = [];
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const fmtDate = s => s ? new Date(s).toLocaleDateString("ar-EG", {day:"numeric", month:"short", year:"numeric"}) : "";
+const fmtPrice = p => p ? Number(p).toLocaleString("ar-EG") + " ريال" : "السعر غير مذكور";
+
+function renderKinds() {
+  $("kinds").innerHTML = KINDS.map(k => {
+    const n = all.filter(x => x.kind === k).length;
+    return `<span class="chip ${DEFAULT_ON.has(k) ? "on" : ""}" data-k="${esc(k)}">${esc(k)} (${n})</span>`;
+  }).join("");
+  $("kinds").querySelectorAll(".chip").forEach(c => c.onclick = () => { c.classList.toggle("on"); render(); });
+}
+
+function render() {
+  const kinds = new Set([...$("kinds").querySelectorAll(".chip.on")].map(c => c.dataset.k));
+  const deal = $("deal").value, furn = $("furn").value, q = $("q").value.trim();
+  const pmin = +$("pmin").value || 0, pmax = +$("pmax").value || Infinity, noprice = $("noprice").checked;
+  let rows = all.filter(x =>
+    kinds.has(x.kind) &&
+    (!deal || x.deal === deal || x.deal === "غير محدد") &&
+    (!furn || x.furnished === furn) &&
+    (x.price ? (x.price >= pmin && x.price <= pmax) : noprice) &&
+    (!q || (x.title + " " + x.desc).includes(q)));
+  const s = $("sort").value;
+  rows.sort((a, b) =>
+    s === "pasc" ? (a.price ?? 1e12) - (b.price ?? 1e12) :
+    s === "pdesc" ? (b.price ?? -1) - (a.price ?? -1) :
+    (b.updated || "").localeCompare(a.updated || ""));
+  $("count").textContent = `${rows.length} إعلان من أصل ${all.length}`;
+  $("grid").innerHTML = rows.length ? rows.map(x => `
+    <article class="card">
+      ${x.image ? `<img loading="lazy" src="${esc(x.image)}" alt="">` : ""}
+      <div class="body">
+        <h2 class="title">${esc(x.title)}</h2>
+        <div class="price">${fmtPrice(x.price)}</div>
+        <div class="tags">
+          <span class="tag">${esc(x.kind)}</span>
+          <span class="tag">${esc(x.deal)}</span>
+          ${x.furnished ? `<span class="tag">${esc(x.furnished)}</span>` : ""}
+          ${x.rooms ? `<span class="tag gray">${esc(x.rooms)} غرف</span>` : ""}
+          ${x.area ? `<span class="tag gray">${esc(x.area)} م²</span>` : ""}
+          <span class="tag gray">${esc(x.source)}</span>
+        </div>
+        <details><summary>الوصف</summary><p>${esc(x.desc)}</p></details>
+        <div class="foot"><span>آخر تحديث: ${fmtDate(x.updated || x.posted)}</span>
+          <a href="${esc(x.url)}" target="_blank" rel="noopener noreferrer">الإعلان الأصلي</a></div>
+      </div>
+    </article>`).join("") : `<div class="empty">مفيش إعلانات بالفلاتر دي</div>`;
+}
+
+fetch("listings.json?ts=" + Date.now()).then(r => r.json()).then(d => {
+  all = d.listings || [];
+  $("meta").textContent = `آخر سحب: ${new Date(d.generated).toLocaleString("ar-EG")} · المصدر: حراج`;
+  renderKinds(); render();
+  ["deal","furn","pmin","pmax","noprice","sort","q"].forEach(id => $(id).addEventListener("input", render));
+}).catch(() => { $("meta").textContent = "فشل تحميل البيانات"; });
+</script>
+</body>
+</html>
